@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCRIPT TELEMETRY v2 // ゆっくり台本テンポ＆セリフ量チェッカー</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Orbitron:wght@600;800;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #05070d;
+      --bg-panel: rgba(11, 16, 30, 0.84);
+      --bg-card: rgba(18, 26, 48, 0.74);
+      --cyan: #00f5d4;
+      --magenta: #ff2a85;
+      --amber: #ffb703;
+      --violet: #9b5de5;
+      --emerald: #10b981;
+      --text-main: #f4f7ff;
+      --text-sub: #94a3b8;
+      --border-glow: rgba(0, 245, 212, 0.35);
+      --font-display: 'Orbitron', 'Zen Kaku Gothic New', sans-serif;
+      --font-body: 'Zen Kaku Gothic New', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      overflow-x: hidden;
+      line-height: 1.65;
+    }
+
+    .cyber-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      background:
+        radial-gradient(circle at 12% 14%, rgba(0, 245, 212, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(255, 42, 133, 0.14), transparent 45%),
+        radial-gradient(circle at 50% 88%, rgba(155, 93, 229, 0.14), transparent 50%),
+        var(--bg-void);
+    }
+
+    .cyber-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-image:
+        linear-gradient(to right, rgba(0, 245, 212, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 245, 212, 0.05) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse at center, black 35%, transparent 90%);
+      animation: gridDrift 24s linear infinite;
+    }
+
+    @keyframes gridDrift {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(44px); }
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.22) 3px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+    }
+
+    .container {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 34px 20px 84px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      margin-bottom: 16px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      margin-right: 6px;
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+
+    .hero {
+      position: relative;
+      border: 1px solid var(--border-glow);
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: 28px 24px;
+      box-shadow:
+        0 0 35px rgba(0, 245, 212, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-bottom: 22px;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 60%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+      animation: beamSweep 4.5s ease-in-out infinite;
+    }
+
+    @keyframes beamSweep {
+      0% { left: -60%; }
+      100% { left: 120%; }
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .cyber-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 245, 212, 0.4);
+      background: rgba(0, 245, 212, 0.08);
+      color: var(--cyan);
+    }
+
+    .cyber-badge.pink {
+      border-color: rgba(255, 42, 133, 0.45);
+      background: rgba(255, 42, 133, 0.1);
+      color: #ff7ab2;
+    }
+
+    h1.glitch-title {
+      font-family: var(--font-display);
+      font-size: clamp(21px, 4vw, 34px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1.25;
+      background: linear-gradient(95deg, #ffffff 0%, var(--cyan) 52%, var(--magenta) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    .hero-sub {
+      color: var(--text-sub);
+      font-size: 14px;
+      max-width: 72ch;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 840px) {
+      .workspace {
+        grid-template-columns: 1.03fr 0.97fr;
+        align-items: start;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid rgba(0, 245, 212, 0.25);
+      border-radius: 18px;
+      padding: 20px 18px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .panel-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 245, 212, 0.12);
+      color: var(--cyan);
+    }
+
+    .slider-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+
+    .slider-bar label {
+      font-family: var(--font-mono);
+      color: var(--text-sub);
+    }
+
+    .slider-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="range"] {
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .threshold-val {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      color: var(--amber);
+      min-width: 44px;
+      text-align: right;
+    }
+
+    textarea#scriptInput {
+      width: 100%;
+      min-height: 290px;
+      resize: vertical;
+      background: rgba(5, 8, 16, 0.9);
+      border: 1px solid rgba(0, 245, 212, 0.3);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: #f8fafc;
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.75;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    textarea#scriptInput:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(0, 245, 212, 0.18);
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      min-width: 150px;
+      background: linear-gradient(95deg, var(--cyan), #38bdf8);
+      color: #041018;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-family: var(--font-display);
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(0, 245, 212, 0.32);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 30px rgba(0, 245, 212, 0.52);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--magenta);
+      background: rgba(255, 42, 133, 0.14);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 520px) {
+      .kpi-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+
+    .kpi-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-sub);
+      margin-bottom: 3px;
+    }
+
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .kpi-val.pink { color: #ff7ab2; }
+    .kpi-val.amber { color: var(--amber); }
+    .kpi-val.emerald { color: #34d399; }
+
+    .section-box {
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--cyan);
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .advice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .advice-item {
+      background: rgba(5, 8, 16, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-left: 3px solid var(--cyan);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .advice-item.warn {
+      border-left-color: var(--amber);
+    }
+
+    .advice-item.alert {
+      border-left-color: var(--magenta);
+    }
+
+    .advice-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    .advice-item.warn .advice-tag { color: var(--amber); }
+    .advice-item.alert .advice-tag { color: #ff7ab2; }
+
+    .advice-body {
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .speaker-row {
+      margin-bottom: 9px;
+    }
+
+    .speaker-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .speaker-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan), var(--magenta));
+      transition: width 0.35s ease;
+    }
+
+    .long-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .long-item {
+      font-size: 12.5px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(255, 42, 133, 0.08);
+      border-left: 3px solid var(--magenta);
+      color: #ffe4ef;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .long-item:hover {
+      background: rgba(255, 42, 133, 0.16);
+    }
+
+    .long-sub {
+      display: block;
+      font-size: 11px;
+      color: #fda4af;
+      margin-top: 3px;
+      font-family: var(--font-mono);
+    }
+
+    .share-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .btn-x {
+      flex: 1;
+      min-width: 190px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(95deg, var(--cyan), #38bdf8);
+      color: #041018;
+      font-weight: 900;
+      font-size: 13px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(0, 245, 212, 0.3);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--cyan);
+      color: #041018;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      box-shadow: 0 8px 25px rgba(0, 245, 212, 0.45);
+      z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="cyber-bg"></div>
+  <div class="cyber-grid"></div>
+  <div class="scanlines"></div>
+
+  <div class="container">
+    <div class="top-bar">
+      <div><span class="status-dot"></span>SCRIPT PACING ANALYZER v2 // DETAILED ADVICE</div>
+      <div id="clockDisplay">SYS.TIME --:--:--</div>
+    </div>
+
+    <header class="hero">
+      <div class="badge-row">
+        <span class="cyber-badge">DETAILED TUNING ENGINE</span>
+        <span class="cyber-badge pink">PACING &amp; DIALOGUE ADVICE</span>
+      </div>
+      <h1 class="glitch-title">ゆっくり台本テンポ＆セリフ量チェッカー v2</h1>
+      <p class="hero-sub">
+        台本の掛け合いバランス・長ゼリフの偏り・相槌やリアクションの入りやすさを分析し、どこをどう直せばテンポが良くなるか具体的に提案します。
+      </p>
+    </header>
+
+    <div class="workspace">
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">// 01. SCRIPT INPUT</span>
+          <div class="preset-row">
+            <button class="chip-btn" type="button" data-sample="tempo">爆速掛け合い例</button>
+            <button class="chip-btn" type="button" data-sample="monologue">長ゼリフ偏り例</button>
+            <button class="chip-btn" type="button" data-sample="flat">単調＆相槌不足例</button>
+          </div>
+        </div>
+
+        <div class="slider-bar">
+          <label for="longThreshold">長ゼリフ判定基準</label>
+          <div class="slider-control">
+            <input id="longThreshold" type="range" min="24" max="60" value="38" />
+            <span class="threshold-val" id="thresholdLabel">38字+</span>
+          </div>
+        </div>
+
+        <textarea id="scriptInput" spellcheck="false" placeholder="霊夢：おい魔理沙、今回の企画なにやるの？&#10;魔理沙：だぜ！今回は開始30秒でハプニングが起きる縛りだ！&#10;霊夢：いや説明が雑すぎるでしょ！"></textarea>
+
+        <div class="action-row">
+          <button class="btn-primary" id="analyzeBtn" type="button">ANALYZE SCRIPT</button>
+          <button class="btn-ghost" id="formatBtn" type="button">表記整形コピー</button>
+          <button class="btn-ghost" id="clearBtn" type="button">クリア</button>
+        </div>
+      </section>
+
+      <aside class="panel" id="resultPanel">
+        <div class="panel-head">
+          <span class="panel-title">// 02. TELEMETRY &amp; TUNING</span>
+          <span id="lineCountBadge" style="font-family: var(--font-mono); font-size: 11.5px; color: var(--amber);">0 LINES</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">TEMPO SCORE</div>
+            <div class="kpi-val" id="tempoScore">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">AVG CHARS / LINE</div>
+            <div class="kpi-val pink" id="avgChars">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">LONG LINE RATE</div>
+            <div class="kpi-val amber" id="longRate">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">SWITCH DENSITY</div>
+            <div class="kpi-val" id="switchRate">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">EST. VOICE TIME</div>
+            <div class="kpi-val emerald" id="estTime">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">SHORT REACTION</div>
+            <div class="kpi-val" id="reactionCount">--</div>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-title">// ACTIONABLE IMPROVEMENTS (改善アドバイス)</div>
+          <div class="advice-list" id="adviceList"></div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-title">// CHARACTER BALANCE</div>
+          <div id="speakerBars"></div>
+        </div>
+
+        <div class="section-box">
+          <div class="section-title">// LONG LINES WATCHLIST (クリックで行へ移動)</div>
+          <div class="long-list" id="longList"></div>
+        </div>
+
+        <div class="share-bar">
+          <a class="btn-x" id="shareTweetLink" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener noreferrer">
+            Xで解析結果をシェア
+          </a>
+          <button class="btn-ghost" id="copySummaryBtn" type="button">レポートコピー</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">コピーしました！</div>
+
+  <script>
+    const clockEl = document.getElementById("clockDisplay");
+    setInterval(() => {
+      const now = new Date();
+      clockEl.textContent = "SYS.TIME " + now.toTimeString().split(" ")[0];
+    }, 1000);
+
+    const SAMPLES = {
+      tempo: [
+        "霊夢：おい魔理沙、今回の企画なにやるの？",
+        "魔理沙：だぜ！今回は開始30秒でハプニングが起きる縛りだ！",
+        "霊夢：いや説明が雑すぎるでしょ！",
+        "魔理沙：細かいことは気にすんな。ほら、もう始まるぞ！",
+        "霊夢：えっ、まだ心の準備が――うわあああ！",
+        "魔理沙：始まったな！これぞカオスの幕開けだぜ！"
+      ].join("\n"),
+      monologue: [
+        "魔理沙：今日はこの仕組みについて順を追って詳しく解説していくぜ。まず前提条件として、通常時と特殊条件時で挙動が大きく変わる点に注目する必要があるんだ。さらに言えば、タイミングを0.5秒ずらすだけで結果がまったく別のパターンになるから、そこを見逃さないようにしてほしい。",
+        "霊夢：なるほどね、そこがポイントなんだ。",
+        "魔理沙：そうそう。しかもここで油断すると次のフェーズで一気に崩れるリスクがあるから、事前の準備と立ち回りの順番をきっちり押さえておくことが重要になってくるわけだ。"
+      ].join("\n"),
+      flat: [
+        "霊夢：次のエリアに進むよ。",
+        "魔理沙：ここは敵が固いから気をつけよう。",
+        "霊夢：盾を構えながら少しずつ削ろう。",
+        "魔理沙：回復アイテムも忘れないようにね。",
+        "霊夢：よし、このまま奥まで行こう。",
+        "魔理沙：慎重に足元を確認しながら進もう。"
+      ].join("\n")
+    };
+
+    const scriptInput = document.getElementById("scriptInput");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const formatBtn = document.getElementById("formatBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const longThresholdInput = document.getElementById("longThreshold");
+    const thresholdLabel = document.getElementById("thresholdLabel");
+    const toast = document.getElementById("toast");
+
+    let latestReportText = "";
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 1900);
+    }
+
+    function parseScript(raw) {
+      const lines = raw
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+
+      const entries = [];
+      for (const line of lines) {
+        const match = line.match(/^([^：:]{1,16})[：:]\s*(.+)$/);
+        if (match) {
+          entries.push({ speaker: match[1].trim(), text: match[2].trim() });
+        } else {
+          entries.push({ speaker: "ナレ・その他", text: line });
+        }
+      }
+      return entries;
+    }
+
+    function selectLineInTextarea(lineNumber) {
+      const lines = scriptInput.value.split(/\r?\n/);
+      let pos = 0;
+      for (let i = 0; i < lines.length; i++) {
+        if (i + 1 === lineNumber) {
+          scriptInput.focus();
+          scriptInput.setSelectionRange(pos, pos + lines[i].length);
+          break;
+        }
+        pos += lines[i].length + 1;
+      }
+    }
+
+    function buildAdviceList(entries, avgChars, longRate, switchRate, sortedSpeakers, shortReactions, threshold) {
+      const advices = [];
+
+      // 1. 長ゼリフ・1文の長さに関する改善案
+      if (longRate >= 30 || Number(avgChars) >= threshold * 0.85) {
+        advices.push({
+          level: "alert",
+          tag: "長ゼリフ分割",
+          body: `${threshold}文字以上のセリフが${longRate}%あるよ。1文を20〜28字くらいで区切るか、途中で相手キャラの短い相槌・画面カットを挟むと視聴者が疲れにくくなるよ。`
+        });
+      }
+
+      // 2. 相槌・リアクションの少なさに関する改善案
+      if (entries.length >= 4 && shortReactions === 0) {
+        advices.push({
+          level: "warn",
+          tag: "相槌・呼吸の追加",
+          body: `10文字以下の短い相槌やリアクションが見当たらないよ。「えっ？」「なるほど」「それは草」みたいな短い合いの手を1〜2行入れると、掛け合いに自然な呼吸が生まれるよ。`
+        });
+      }
+
+      // 3. 話者バランスの偏りに関する改善案
+      if (sortedSpeakers.length >= 2) {
+        const topRatio = sortedSpeakers[0][1] / entries.length;
+        if (topRatio >= 0.72) {
+          advices.push({
+            level: "warn",
+            tag: "話者比率の偏り",
+            body: `${sortedSpeakers[0][0]}の発言が${Math.round(topRatio * 100)}%を占めてるよ。相方キャラに質問やツッコミ・驚き役をもう少し振ると、掛け合いの立体感がアップするよ。`
+          });
+        }
+      }
+
+      // 4. テンポ・記号（！や？の勢い）に関する改善案
+      const allText = entries.map((e) => e.text).join("");
+      const exCount = (allText.match(/[！!？?]/g) || []).length;
+      if (entries.length >= 4 && exCount === 0 && Number(avgChars) <= 24) {
+        advices.push({
+          level: "info",
+          tag: "感情のメリハリ",
+          body: `全体的に落ち着いた文面になってるよ。ツッコミやオチ、驚きの場面だけでも「！」「？」を効かせたり、短く切ったりすると動画の抑揚がつきやすいよ。`
+        });
+      }
+
+      // 5. 超ハイテンポ時の余韻アドバイス
+      if (Number(avgChars) <= 15 && switchRate >= 75) {
+        advices.push({
+          level: "info",
+          tag: "余韻・間合いの確保",
+          body: `短い掛け合いが連続する超ハイテンポ構成だよ。全部を詰め込みすぎると聞き流しになりやすいから、大事なボケやオチの直後だけ少し余韻を残すのがおすすめ。`
+        });
+      }
+
+      if (advices.length === 0) {
+        advices.push({
+          level: "info",
+          tag: "好バランス",
+          body: `セリフの長さ・掛け合いの切り替わりともにまとまりがいいよ。あとは効果音や画面演出を乗せるだけでテンポよく仕上げられそう。`
+        });
+      }
+
+      return advices;
+    }
+
+    function analyzeScript() {
+      const threshold = Number(longThresholdInput.value);
+      thresholdLabel.textContent = `${threshold}字+`;
+
+      const entries = parseScript(scriptInput.value);
+      const lineCountBadge = document.getElementById("lineCountBadge");
+      const tempoScoreEl = document.getElementById("tempoScore");
+      const avgCharsEl = document.getElementById("avgChars");
+      const longRateEl = document.getElementById("longRate");
+      const switchRateEl = document.getElementById("switchRate");
+      const estTimeEl = document.getElementById("estTime");
+      const reactionCountEl = document.getElementById("reactionCount");
+      const adviceListEl = document.getElementById("adviceList");
+      const speakerBarsEl = document.getElementById("speakerBars");
+      const longListEl = document.getElementById("longList");
+      const shareTweetLink = document.getElementById("shareTweetLink");
+
+      lineCountBadge.textContent = `${entries.length} LINES`;
+
+      if (entries.length === 0) {
+        tempoScoreEl.textContent = "--";
+        avgCharsEl.textContent = "--";
+        longRateEl.textContent = "--";
+        switchRateEl.textContent = "--";
+        estTimeEl.textContent = "--";
+        reactionCountEl.textContent = "--";
+        adviceListEl.innerHTML = `<div class="advice-item"><div class="advice-tag">待機中</div><div class="advice-body">台本を入力すると具体的な改善アドバイスが表示されます。</div></div>`;
+        speakerBarsEl.innerHTML = `<p style="font-size: 13px; color: var(--text-sub);">台本を入力すると話者ごとの発言比率が表示されます。</p>`;
+        longListEl.innerHTML = `<div style="font-size: 12.5px; color: var(--text-sub);">該当セリフはありません。</div>`;
+        return;
+      }
+
+      const speakerCounts = {};
+      let totalChars = 0;
+      let longLines = [];
+      let switches = 0;
+      let shortReactions = 0;
+
+      entries.forEach((item, idx) => {
+        const len = [...item.text].length;
+        totalChars += len;
+        speakerCounts[item.speaker] = (speakerCounts[item.speaker] || 0) + 1;
+
+        if (len >= threshold) {
+          longLines.push({ ...item, len, lineNo: idx + 1 });
+        }
+        if (len <= 10) {
+          shortReactions++;
+        }
+        if (idx > 0 && item.speaker !== entries[idx - 1].speaker) {
+          switches++;
+        }
+      });
+
+      const avgChars = (totalChars / entries.length).toFixed(1);
+      const longRate = Math.round((longLines.length / entries.length) * 100);
+      const switchRate = entries.length > 1 ? Math.round((switches / (entries.length - 1)) * 100) : 0;
+
+      // 推定読み上げ時間（約7.5文字/秒 + 1セリフあたり約0.35秒の間合い目安）
+      const estSeconds = Math.round(totalChars / 7.5 + entries.length * 0.35);
+      const mins = Math.floor(estSeconds / 60);
+      const secs = estSeconds % 60;
+      const estFormatted = mins > 0 ? `${mins}分${String(secs).padStart(2, "0")}秒` : `${secs}秒`;
+
+      const lengthPenalty = Math.max(0, Math.abs(Number(avgChars) - 20) * 1.35);
+      const tempoScore = Math.max(15, Math.min(99, Math.round(68 + switchRate * 0.25 - lengthPenalty - longRate * 0.2)));
+
+      tempoScoreEl.textContent = `${tempoScore}`;
+      avgCharsEl.textContent = `${avgChars}字`;
+      longRateEl.textContent = `${longRate}%`;
+      switchRateEl.textContent = `${switchRate}%`;
+      estTimeEl.textContent = `約${estFormatted}`;
+      reactionCountEl.textContent = `${shortReactions}行`;
+
+      const sortedSpeakers = Object.entries(speakerCounts).sort((a, b) => b[1] - a[1]);
+
+      // 改善アドバイス表示
+      const advices = buildAdviceList(entries, avgChars, longRate, switchRate, sortedSpeakers, shortReactions, threshold);
+      adviceListEl.innerHTML = advices.map((adv) => `
+        <div class="advice-item ${adv.level === "alert" ? "alert" : adv.level === "warn" ? "warn" : ""}">
+          <div class="advice-tag">${adv.tag}</div>
+          <div class="advice-body">${adv.body}</div>
+        </div>
+      `).join("");
+
+      // 話者比率バー
+      speakerBarsEl.innerHTML = sortedSpeakers.map(([name, count]) => {
+        const pct = Math.round((count / entries.length) * 100);
+        return `
+          <div class="speaker-row">
+            <div class="speaker-meta">
+              <span>${name}</span>
+              <span style="font-family: var(--font-mono); color: var(--cyan);">${count}回 (${pct}%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: ${pct}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // 長ゼリフ一覧
+      if (longLines.length === 0) {
+        longListEl.innerHTML = `<div style="font-size: 12.5px; color: #34d399;">${threshold}文字以上の長ゼリフはありません。軽快な長さです！</div>`;
+      } else {
+        longListEl.innerHTML = longLines.map((l) => `
+          <div class="long-item" data-line="${l.lineNo}">
+            <strong>#${l.lineNo} ${l.speaker}（${l.len}字）:</strong> ${l.text}
+            <span class="long-sub">目安：約${Math.ceil(l.len / 22)}分割で読みやすくなります</span>
+          </div>
+        `).join("");
+
+        longListEl.querySelectorAll(".long-item").forEach((el) => {
+          el.addEventListener("click", () => {
+            selectLineInTextarea(Number(el.getAttribute("data-line")));
+          });
+        });
+      }
+
+      const topSpeakerSummary = sortedSpeakers
+        .slice(0, 3)
+        .map(([name, count]) => `${name}:${Math.round((count / entries.length) * 100)}%`)
+        .join(" / ");
+
+      latestReportText = [
+        `【ゆっくり台本テンポ解析 v2】`,
+        `テンポスコア: ${tempoScore}/100 | 平均: ${avgChars}字 | 長ゼリフ率(${threshold}字+): ${longRate}%`,
+        `推定読み上げ尺: 約${estFormatted} | 話者比率: ${topSpeakerSummary}`,
+        `改善ポイント: ${advices[0].tag} — ${advices[0].body}`,
+        `#ゆっくり実況 #YMM4 #台本チェッカー`
+      ].join("\n");
+
+      shareTweetLink.href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(latestReportText);
+    }
+
+    document.querySelectorAll("[data-sample]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-sample");
+        scriptInput.value = SAMPLES[key] || "";
+        analyzeScript();
+      });
+    });
+
+    longThresholdInput.addEventListener("input", analyzeScript);
+    analyzeBtn.addEventListener("click", analyzeScript);
+    scriptInput.addEventListener("input", analyzeScript);
+
+    formatBtn.addEventListener("click", async () => {
+      const entries = parseScript(scriptInput.value);
+      if (entries.length === 0) return;
+      const formatted = entries.map((e) => `${e.speaker}：${e.text}`).join("\n");
+      try {
+        await navigator.clipboard.writeText(formatted);
+        showToast("表記を整えてコピーしました！");
+      } catch {
+        showToast("コピーに失敗しました");
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      scriptInput.value = "";
+      analyzeScript();
+    });
+
+    document.getElementById("copySummaryBtn").addEventListener("click", async () => {
+      if (!latestReportText) analyzeScript();
+      try {
+        await navigator.clipboard.writeText(latestReportText);
+        showToast("解析レポートをコピーしました！");
+      } catch {
+        showToast("コピーに失敗しました");
+      }
+    });
+
+    scriptInput.value = SAMPLES.tempo;
+    analyzeScript();
+  </script>
+</body>
+</html>
